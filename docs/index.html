@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PocketCut">
+  <meta name="description" content="Editor de vídeo de bolso: gratuito, sem marca d'água e 100% no seu celular.">
+  <title>PocketCut</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <main id="app">
+    <!-- ===== Tela: Projetos ===== -->
+    <section id="screen-projects" class="screen">
+      <header class="proj-header">
+        <div class="brand"><img src="./icons/icon-192.png" alt=""><span>PocketCut</span></div>
+        <button id="btn-new" class="btn btn-accent">+ Novo projeto</button>
+      </header>
+      <div id="cap-warning" class="banner" hidden></div>
+      <div id="install-hint" class="banner banner-soft" hidden></div>
+      <ul id="project-list" class="project-list"></ul>
+      <div id="empty-projects" class="empty" hidden>
+        <p class="empty-title">Nenhum projeto ainda</p>
+        <p>Toque em <b>+ Novo projeto</b> para começar. Seus vídeos ficam só neste aparelho.</p>
+      </div>
+      <footer id="storage-info" class="storage-info"></footer>
+    </section>
+
+    <!-- ===== Tela: Editor ===== -->
+    <section id="screen-editor" class="screen" hidden>
+      <header class="topbar">
+        <button id="btn-back" class="icon-btn" aria-label="Voltar aos projetos"></button>
+        <button id="btn-undo" class="icon-btn" aria-label="Desfazer"></button>
+        <button id="btn-redo" class="icon-btn" aria-label="Refazer"></button>
+        <button id="btn-aspect" class="chip" aria-label="Proporção">9:16</button>
+        <span class="spacer"></span>
+        <button id="btn-export" class="btn btn-accent">Exportar</button>
+      </header>
+
+      <div class="preview-area">
+        <div id="preview-box" class="preview-box">
+          <canvas id="preview"></canvas>
+          <div id="preview-empty" class="preview-empty">Toque em <b>+ Mídia</b> para adicionar vídeos e fotos</div>
+        </div>
+        <div class="transport">
+          <span id="time-label" class="time">00:00.0 / 00:00.0</span>
+          <button id="btn-play" class="play-btn" aria-label="Reproduzir"></button>
+          <span class="transport-spacer"></span>
+        </div>
+      </div>
+
+      <div id="timeline" class="timeline" aria-label="Linha do tempo"></div>
+
+      <nav id="toolbar" class="toolbar"></nav>
+    </section>
+  </main>
+
+  <!-- Painel inferior genérico -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head"><h2 id="sheet-title"></h2><button id="sheet-close" class="icon-btn" aria-label="Fechar"></button></div>
+    <div id="sheet-body" class="sheet-body"></div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <input id="file-media" type="file" accept="video/*,image/*" multiple hidden>
+  <input id="file-audio" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" multiple hidden>
+
+  <script type="module" src="./js/ui/app.js"></script>
+</body>
+</html>
