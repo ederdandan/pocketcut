@@ -85,8 +85,20 @@ async function probeAudio(file) {
   try {
     a.src = url;
     await once(a, 'loadedmetadata');
-    if (!isFinite(a.duration)) throw new Error('Áudio não suportado');
-    return { duration: s2us(a.duration), thumbs: [] };
+    if (isFinite(a.duration)) return { duration: s2us(a.duration), thumbs: [] };
+    // Alguns MP3 (VBR etc.) chegam com duration = Infinity no Chrome:
+    // a duração real só aparece decodificando o arquivo.
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const ctx = new AC();
+        try {
+          const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+          if (buf && isFinite(buf.duration) && buf.duration > 0) return { duration: s2us(buf.duration), thumbs: [] };
+        } finally { try { await ctx.close(); } catch {} }
+      }
+    } catch {}
+    throw new Error('Não consegui ler a duração deste áudio');
   } finally {
     a.removeAttribute('src'); a.load();
     URL.revokeObjectURL(url);

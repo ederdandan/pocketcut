@@ -211,6 +211,7 @@ export class Editor {
       const c = { ...M.clone(f.clip), id: M.uid() };
       if (f.track === 'video') { c.fadeIn = false; p.video.splice(f.index + 1, 0, c); }
       else if (f.track === 'text') { c.start = f.clip.start + f.clip.duration; p.text.push(c); }
+      else if (f.track === 'audio') { c.start = M.audioClipEnd(p, f.clip); p.audio.push(c); }
       this.selection = c.id;
     });
   }
@@ -247,14 +248,33 @@ export class Editor {
         for (const m of imported) {
           if (m.type === 'audio' || mode === 'audio') {
             if (m.type !== 'audio') continue;
+            // A música entra INTEIRA, sem "Ajustar ao vídeo" automático:
+            // antes, a 1ª música era cortada/loopada para a duração do vídeo
+            // (ex.: uma foto de 3 s), então um MP3 de 4:30 aparecia com 3 s
+            // e o play parava em 3 s. Agora fit=false por padrão.
             const a = M.newAudioClip(m, p.audio.length ? at : 0);
-            if (!p.audio.length && M.videoDuration(p) > 0) a.fit = true; // 1ª música acompanha o vídeo
             p.audio.push(a);
             at = M.audioClipEnd(p, a);
           } else {
             const c = M.newVisualClip(m);
             const idx = M.insertVisual(p, c, at);
             at = M.layoutVideo(p)[idx].end;
+          }
+        }
+        // Foto + música longa (caso CapCut): se a música é mais longa que o
+        // vídeo e o último clipe visual é uma foto, estende a foto até o fim
+        // da música, para o vídeo não ficar preto depois dos 3 s da foto.
+        // Vale para as duas ordens de importação (foto→música e música→foto).
+        if (p.audio.length && p.video.length) {
+          const audioEnd = Math.max(...p.audio.map((a) => M.audioClipEnd(p, a)));
+          const vDur = M.videoDuration(p);
+          if (vDur > 0 && vDur < audioEnd) {
+            const items = M.layoutVideo(p);
+            const last = items[items.length - 1];
+            if (last && last.clip.kind === 'image') {
+              const want = Math.min(audioEnd - last.start, 600 * M.US);
+              last.clip.out = last.clip.in + Math.max(want, M.MIN_CLIP_US);
+            }
           }
         }
       });

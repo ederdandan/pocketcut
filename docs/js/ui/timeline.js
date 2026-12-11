@@ -4,7 +4,7 @@ import { layoutVideo, videoDuration, audioClipEnd, projectDuration, MIN_CLIP_US,
 const LONG_PRESS_MS = 420;
 const MOVE_SLOP = 8;
 const SNAP_PX = 10;
-const MAX_IMAGE_US = 60 * US;
+const MAX_IMAGE_US = 600 * US; // foto pode ser arrastada até 10 min (antes: 60 s)
 
 export class Timeline {
   /**
