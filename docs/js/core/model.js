@@ -58,8 +58,16 @@ export function newVisualClip(media) {
     speed: 1,
     volume: 1,
     filters: defaultFilters(),
-    fit: isImage ? 'cover' : 'contain',
-    kenBurns: isImage,
+    // Foto: mostrar a imagem INTEIRA por padrão ('contain'). Antes era
+    // 'cover' (Preencher): a foto preenchia o quadro cortando as bordas —
+    // numa foto quadrada em vídeo 16:9 isso cortava ~40% em cima/embaixo
+    // (foi o que aconteceu com o logo da Catequese em Canção). Quem quiser
+    // preencher o quadro pode tocar na foto > Preencher.
+    fit: 'contain',
+    // Ken Burns desligado por padrão: o zoom 1.0→1.15 cortava ainda mais as
+    // bordas e mantinha o codificador no bitrate máximo o vídeo todo.
+    // Quem quiser movimento liga em Movimento.
+    kenBurns: false,
     fadeIn: false,
   };
 }

@@ -12,7 +12,11 @@ const AVC_CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42001f'];
 
 async function pickVideoConfig(width, height) {
   if (!('VideoEncoder' in window)) return null;
-  const bitrate = width * height >= 1920 * 1080 * 0.9 ? 10_000_000 : 6_000_000;
+  // Bitrate menor: antes 6 Mbps (720p) / 10 Mbps (1080p) geravam um MP4 de
+  // 202,8 MB para 4:30 de foto parada + música — o codificador usava o
+  // teto o tempo todo. 2,5 / 4,5 Mbps bastam para foto/vídeo parado e
+  // cortam o arquivo para ~85 MB (720p) / ~150 MB (1080p) em 4:30.
+  const bitrate = width * height >= 1920 * 1080 * 0.9 ? 4_500_000 : 2_500_000;
   for (const codec of AVC_CODECS) {
     const cfg = { codec, width, height, bitrate, framerate: FPS, avc: { format: 'avc' } };
     try {
@@ -191,7 +195,7 @@ async function exportRealtime({ project, width, height, durationUs, mix, sources
     srcNode.connect(dest);
     dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
   }
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: width * height >= 1920 * 1080 * 0.9 ? 10_000_000 : 6_000_000 });
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: width * height >= 1920 * 1080 * 0.9 ? 4_500_000 : 2_500_000 });
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise((r) => { rec.onstop = r; });
