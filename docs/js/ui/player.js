@@ -197,7 +197,7 @@ export class Player {
       const want = us2s(item.srcTime);
       const v = this.sources.peekVideo(c.mediaId);
       if (!v) {
-        this.sources.video(c.mediaId).then(() => { if (this.playing) this.syncMedia(false); });
+        this.sources.video(c.mediaId).then(() => { if (this.playing) this.syncMedia(false); }).catch(() => {});
       } else {
         const changed = !this.activeVideo || this.activeVideo.clipId !== c.id;
         if (changed) {
@@ -216,7 +216,7 @@ export class Player {
       if (nx && nx.clip.kind === 'video' && item.end - t < 1_200_000 && nx.clip.mediaId !== c.mediaId) {
         this.sources.video(nx.clip.mediaId).then((nv) => {
           if (Math.abs(nv.currentTime - us2s(nx.clip.in)) > 0.1) nv.currentTime = us2s(nx.clip.in);
-        });
+        }).catch(() => {});
       }
       if (nx && nx.clip.kind === 'image') this.sources.image(nx.clip.mediaId);
     } else {
@@ -233,7 +233,7 @@ export class Player {
       const src = audioSrcTime(p, a, t, vDur);
       const entry = this.audioEls.get(a.id);
       if (src == null) { entry?.el.pause(); continue; }
-      if (!entry) { this.audioEl(a).then(() => this.playing && this.syncMedia(false)); continue; }
+      if (!entry) { this.audioEl(a).then(() => this.playing && this.syncMedia(false)).catch(() => {}); continue; }
       const want = us2s(src);
       const el = entry.el;
       if (force || el.paused || Math.abs(el.currentTime - want) > 0.25) el.currentTime = want;

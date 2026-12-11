@@ -1,6 +1,6 @@
 // Service Worker do PocketCut: pré-cache de todos os arquivos para funcionar offline.
 // Ao publicar uma nova versão, aumente VERSION.
-const VERSION = 'pocketcut-v3';
+const VERSION = 'pocketcut-v4';
 const ASSETS = [
   './',
   './index.html',

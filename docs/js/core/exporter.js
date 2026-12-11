@@ -1,5 +1,5 @@
 // Exportação: WebCodecs (rápido, quadro a quadro) com fallback MediaRecorder (tempo real).
-import { visualAt, projectDuration, exportSize, us2s } from './model.js';
+import { visualAt, projectDuration, exportSize, layoutVideo, us2s } from './model.js';
 import { renderFrame } from './render.js';
 import { mixProject, SAMPLE_RATE } from './audiomix.js';
 import { Mp4Muxer } from './mp4.js';
@@ -18,13 +18,25 @@ async function pickVideoConfig(width, height) {
   // cortam o arquivo para ~85 MB (720p) / ~150 MB (1080p) em 4:30.
   const bitrate = width * height >= 1920 * 1080 * 0.9 ? 4_500_000 : 2_500_000;
   for (const codec of AVC_CODECS) {
-    const cfg = { codec, width, height, bitrate, framerate: FPS, avc: { format: 'avc' } };
-    try {
-      const r = await VideoEncoder.isConfigSupported(cfg);
-      if (r.supported) return r.config || cfg;
-    } catch {}
+    // Tenta primeiro bitrate variável (VBR): para foto parada o codificador
+    // usa bem menos que o teto — no CapCut o bitrate também é variável.
+    // Se o aparelho não aceitar VBR, cai para o modo padrão.
+    for (const extra of [{ bitrateMode: 'variable' }, {}]) {
+      const cfg = { codec, width, height, bitrate, framerate: FPS, avc: { format: 'avc' }, ...extra };
+      try {
+        const r = await VideoEncoder.isConfigSupported(cfg);
+        if (r.supported) return r.config || cfg;
+      } catch {}
+    }
   }
   return null;
+}
+
+/** Estimativa do tamanho do MP4 (vídeo + áudio AAC 160 kbps), para mostrar antes de exportar. */
+export function estimateSizeBytes(durationUs, resolution = 720, aspect = '9:16') {
+  const { width, height } = exportSize(aspect, resolution);
+  const vBitrate = width * height >= 1920 * 1080 * 0.9 ? 4_500_000 : 2_500_000;
+  return Math.round(((vBitrate + 160_000) / 8) * (durationUs / 1_000_000));
 }
 
 async function pickAudioConfig() {
@@ -87,12 +99,19 @@ export async function exportProject(project, { resolution = 720, onProgress = ()
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
 
     const canWebCodecs = vcfg && (!mix || acfg);
+    // Se o projeto TEM áudio mas a mixagem falhou (codec não decodificável),
+    // o export não pode sair mudo em silêncio: sinaliza para o editor avisar.
+    const hasAudio = project.audio.some((a) => a.volume > 0)
+      || layoutVideo(project).some((it) => it.clip.kind === 'video' && it.clip.volume > 0);
+    const audioFailed = hasAudio && !mix;
     if (canWebCodecs) {
-      return await exportWebCodecs({ project, width, height, durationUs, vcfg, acfg, mix, sources, onProgress, signal });
+      const out = await exportWebCodecs({ project, width, height, durationUs, vcfg, acfg, mix, sources, onProgress, signal });
+      return { ...out, audioFailed };
     }
     const mime = recorderMime();
     if (!mime) throw new Error('Este navegador não consegue exportar vídeo. Use o Chrome (Android) ou o Safari (iOS 17+).');
-    return await exportRealtime({ project, width, height, durationUs, mix, sources, mime, onProgress, signal });
+    const out = await exportRealtime({ project, width, height, durationUs, mix, sources, mime, onProgress, signal });
+    return { ...out, audioFailed };
   } finally {
     sources.dispose();
   }

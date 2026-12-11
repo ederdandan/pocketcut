@@ -95,8 +95,11 @@ export function newAudioClip(media, startUs) {
     in: 0,
     out: media.duration,
     volume: 1,
-    fadeIn: true,
-    fadeOut: true,
+    // CapCut: fade in/out começam em 0 (são opt-in, no painel Fade).
+    // Antes o PocketCut aplicava 1 s de fade in E out em toda música nova,
+    // deixando o começo da música abafado sem o usuário pedir.
+    fadeIn: false,
+    fadeOut: false,
     fit: false, // ajustar ao vídeo (loop + corte)
   };
 }
@@ -123,7 +126,9 @@ export function videoDuration(project) {
 }
 
 export function audioClipEnd(project, a, vidDur = videoDuration(project)) {
-  if (a.fit) return Math.max(a.start + MIN_CLIP_US, vidDur);
+  // "Ajustar ao vídeo" só faz sentido havendo vídeo: sem vídeo, a música
+  // com fit=true terminava em 0,1 s e a duração do projeto zerava.
+  if (a.fit && vidDur > 0) return Math.max(a.start + MIN_CLIP_US, vidDur);
   return a.start + (a.out - a.in);
 }
 
@@ -131,7 +136,9 @@ export function projectDuration(project) {
   const v = videoDuration(project);
   let d = v;
   for (const t of project.text) d = Math.max(d, t.start + t.duration);
-  for (const a of project.audio) if (!a.fit) d = Math.max(d, audioClipEnd(project, a, v));
+  // Áudio com fit só é ignorado quando há vídeo para ele acompanhar; sem
+  // vídeo, ele conta normalmente (ver audioClipEnd).
+  for (const a of project.audio) if (!a.fit || v <= 0) d = Math.max(d, audioClipEnd(project, a, v));
   return d;
 }
 
@@ -270,9 +277,11 @@ export function exportSize(aspect, res /* 720 | 1080 */) {
 }
 
 export function formatTime(us, withTenths = true) {
-  const s = Math.max(0, us) / US;
-  const m = Math.floor(s / 60);
-  const sec = s - m * 60;
-  const ss = withTenths ? sec.toFixed(1).padStart(4, '0') : String(Math.floor(sec)).padStart(2, '0');
+  // Arredonda os décimos ANTES de separar minutos/segundos: antes,
+  // 119,95 s virava "01:60.0" (59,95 s arredondado para 60,0 s).
+  const tenths = Math.max(0, Math.round(us / (US / 10)));
+  const m = Math.floor(tenths / 600);
+  if (!withTenths) return `${String(m).padStart(2, '0')}:${String(Math.floor((tenths % 600) / 10)).padStart(2, '0')}`;
+  const ss = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
   return `${String(m).padStart(2, '0')}:${ss}`;
 }

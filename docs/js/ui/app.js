@@ -37,9 +37,11 @@ window.addEventListener('popstate', () => {
 async function checkCapabilities() {
   const warn = [];
   if (!('indexedDB' in window)) warn.push('Este navegador não permite salvar projetos.');
-  const caps = await exportCapabilities().catch(() => ({}));
-  if (!caps.webcodecsVideo && !caps.recorder) warn.push('Este navegador não consegue exportar vídeo. Use o Chrome (Android) ou o Safari (iOS 17+).');
-  else if (!caps.webcodecsVideo || !caps.audio) warn.push('A exportação aqui será em tempo real (dura o mesmo que o vídeo). Para exportar mais rápido, use o Chrome atualizado.');
+  const caps = await exportCapabilities().catch(() => null);
+  if (caps) { // não foi possível medir: não inventa aviso errado
+    if (!caps.webcodecsVideo && !caps.recorder) warn.push('Este navegador não consegue exportar vídeo. Use o Chrome (Android) ou o Safari (iOS 17+).');
+    else if (!caps.webcodecsVideo || !caps.audio) warn.push('A exportação aqui será em tempo real (dura o mesmo que o vídeo). Para exportar mais rápido, use o Chrome atualizado.');
+  }
   if (warn.length) { $('cap-warning').textContent = warn.join(' '); $('cap-warning').hidden = false; }
 
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -55,7 +57,8 @@ function registerSW() {
   navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
     const ask = (w) => {
       toast('Nova versão disponível — toque para atualizar', 0);
-      $('toast').onclick = () => { w.postMessage('skipWaiting'); $('toast').hidden = true; };
+      $('toast').classList.add('clickable');
+      $('toast').onclick = () => { w.postMessage('skipWaiting'); $('toast').hidden = true; $('toast').classList.remove('clickable'); };
     };
     if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
     reg.addEventListener('updatefound', () => {
@@ -64,7 +67,14 @@ function registerSW() {
     });
   }).catch(() => {});
   let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    reloaded = true;
+    // Salva antes de recarregar: sem isso, uma edição feita há menos de
+    // 500 ms (debounce do salvamento) se perdia na atualização.
+    try { editor.flushSave(); } catch {}
+    setTimeout(() => location.reload(), 600);
+  });
 }
 
 if (location.hash === '#editor') history.replaceState(null, '', location.pathname);

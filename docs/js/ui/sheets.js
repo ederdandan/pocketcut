@@ -98,6 +98,8 @@ export function toast(msg, ms = 2400) {
   const t = $('toast');
   t.textContent = msg;
   t.hidden = false;
+  t.classList.remove('clickable');
+  t.onclick = null;
   clearTimeout(toastTimer);
   if (ms) toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }

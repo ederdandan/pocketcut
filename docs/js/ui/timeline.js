@@ -193,9 +193,13 @@ export class Timeline {
           this.render();
         }
       }, LONG_PRESS_MS);
-    } else if (clipEl && (g.track === 'text' || g.track === 'audio') && this.ed.selection === g.id) {
+    } else if (clipEl && (g.track === 'text' || g.track === 'audio')) {
+      // CapCut: tocar e arrastar o clipe já move — não precisa selecionar
+      // antes num toque separado. Seleciona já neste gesto e, se arrastar,
+      // vira 'move' no move().
       g.type = 'move-pending';
       g.orig = JSON.parse(JSON.stringify(this.ed.findClip(g.id)));
+      if (this.ed.selection !== g.id) this.ed.select(g.id);
     }
     this.gesture = g;
   }

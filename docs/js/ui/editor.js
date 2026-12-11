@@ -3,7 +3,7 @@ import * as M from '../core/model.js';
 import { History } from '../core/history.js';
 import { putProject, requestPersist } from '../core/storage.js';
 import { importFile, MediaSources } from '../core/media.js';
-import { exportProject } from '../core/exporter.js';
+import { exportProject, estimateSizeBytes } from '../core/exporter.js';
 import { Player } from './player.js';
 import { Timeline } from './timeline.js';
 import { icon } from './icons.js';
@@ -246,6 +246,11 @@ export class Editor {
       this.edit((p) => {
         let at = Math.round(this.time());
         for (const m of imported) {
+          // Arquivo do tipo errado para o botão usado: antes, um MP3 vindo
+          // por "+ Mídia" virava um clipe "de vídeo" sem imagem, e uma
+          // imagem vinda por "Música" sumia em silêncio.
+          if (mode === 'visual' && m.type === 'audio') { errors.push(`${m.name}: use o botão Música para adicionar áudio`); continue; }
+          if (mode === 'audio' && m.type !== 'audio') { errors.push(`${m.name}: este arquivo não é áudio`); continue; }
           if (m.type === 'audio' || mode === 'audio') {
             if (m.type !== 'audio') continue;
             // A música entra INTEIRA, sem "Ajustar ao vídeo" automático:
@@ -447,12 +452,20 @@ export class Editor {
     this.player.pause();
     this.flushSave();
     if (M.projectDuration(this.p) <= 0) { toast('Adicione mídia antes de exportar'); return; }
+    // Lembra a última resolução (CapCut também lembra a última exportação).
     let res = 720;
+    try { const saved = +localStorage.getItem('pocketcut-export-res'); if (saved === 720 || saved === 1080) res = saved; } catch {}
+    const dur = M.projectDuration(this.p);
+    const est = h('p', { class: 'muted' }, '');
+    const updateEst = () => {
+      const mb = estimateSizeBytes(dur, res, this.p.aspect) / 1048576;
+      est.textContent = `Duração: ${M.formatTime(dur)} · 30 fps · MP4 · tamanho estimado ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB. 1080p fica mais nítido, mas demora mais e ocupa mais espaço.`;
+    };
+    updateEst();
     openSheet('Exportar vídeo', (body) => {
-      const dur = M.projectDuration(this.p);
       body.append(
-        field('Resolução', segmented([{ value: 720, label: '720p' }, { value: 1080, label: '1080p' }], res, (v) => { res = v; })),
-        h('p', { class: 'muted' }, `Duração: ${M.formatTime(dur)} · 30 fps · MP4. 1080p fica mais nítido, mas demora mais e ocupa mais espaço.`),
+        field('Resolução', segmented([{ value: 720, label: '720p' }, { value: 1080, label: '1080p' }], res, (v) => { res = v; try { localStorage.setItem('pocketcut-export-res', String(v)); } catch {} updateEst(); })),
+        est,
         h('button', { class: 'btn btn-accent btn-block', onclick: () => this.runExport(res) }, 'Exportar'),
       );
     });
@@ -494,7 +507,7 @@ export class Editor {
     const mb = (out.blob.size / 1048576).toFixed(1);
     openSheet('Vídeo pronto!', (body) => {
       const v = h('video', { class: 'result-video', src: url, controls: true, playsinline: true });
-      body.append(v, h('p', { class: 'muted' }, `${name} · ${mb} MB` + (out.mode === 'realtime' ? ' · gravado em tempo real' : '') + (out.audio === 'opus' ? ' · áudio Opus (alguns apps podem não aceitar)' : '')));
+      body.append(v, h('p', { class: 'muted' }, `${name} · ${mb} MB` + (out.mode === 'realtime' ? ' · gravado em tempo real' : '') + (out.audio === 'opus' ? ' · áudio Opus (alguns apps podem não aceitar)' : '') + (out.audioFailed ? ' · ⚠ o áudio não pôde ser incluído neste arquivo (formato não decodificável neste aparelho)' : '')));
       if (canShareFile(file)) {
         body.append(h('button', { class: 'btn btn-accent btn-block', onclick: async () => {
           try { await shareFile(file); } catch (e) { if (e.name !== 'AbortError') downloadFile(out.blob, name); }
